@@ -1,0 +1,49 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: webapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d webapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
+
+  api:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - ConnectionStrings__DefaultConnection=${CONNECTION_STRING}
+      - AllowedOrigins=${ALLOWED_ORIGINS}
+      - Jwt__Secret=${JWT_SECRET}
+      - Email__SmtpServer=${SMTP_SERVER}
+      - Email__SenderEmail=${SMTP_SENDER_EMAIL}
+      - Email__SenderPassword=${SMTP_PASSWORD}
+      - Email__Login=${SMTP_LOGIN}
+      - AppConfig__BaseUrl=${APP_BASE_URL}
+    ports:
+      - "5000:8080"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
